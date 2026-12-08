@@ -113,20 +113,25 @@ docker compose up --build
 
 UI on http://localhost:8501, API on http://localhost:8000.
 
-## Public demo (Hugging Face Spaces)
+## Public demo (Streamlit Community Cloud)
 
-The root `Dockerfile` runs API and UI in one container with `DEMO_MODE=1`:
-a **Try it with sample data** button, one-click sample batches for predictions,
-a 10 MB upload limit, and each visitor only sees their own datasets in the UI.
-Data lives in the container and is wiped when the Space restarts.
+The demo runs as a single Streamlit app: with `EMBEDDED_API=1` the UI starts the
+FastAPI backend inside its own process, so one free app hosts everything.
+`DEMO_MODE=1` adds a **Try it with sample data** button, one-click sample
+batches for predictions, a 10 MB upload limit, and each visitor only sees their
+own datasets. MLflow tracking is switched off there to save memory, and data is
+wiped when the app restarts.
 
-```bash
-pip install huggingface_hub
-python scripts/deploy_space.py YOUR_HF_USERNAME/aidme   # creates/updates the Space
+Deploy: on https://share.streamlit.io choose this repository, branch `main`,
+main file `frontend/app.py`, Python 3.11, and in *Advanced settings > Secrets* add
+
+```toml
+DEMO_MODE = "1"
+EMBEDDED_API = "1"
 ```
 
-Run the same image locally: `docker build -t aidme-demo . && docker run -p 7860:7860 aidme-demo`,
-then open http://localhost:7860.
+The root `Dockerfile` builds the same single-container demo for any Docker host:
+`docker build -t aidme-demo . && docker run -p 7860:7860 aidme-demo`.
 
 ## Data preparation pipeline (Phase 2)
 
@@ -266,7 +271,7 @@ API and LangGraph tests skip themselves if those packages are not installed.
 - [ ] Phase 4b: RAG over past runs, agent memory
 - [x] Phase 5: prediction endpoint for approved models, PSI / KS drift monitoring
 - [x] Phase 6: README with screenshots, CI with GitHub Actions
-- [x] Public demo on Hugging Face Spaces (one container, demo mode)
+- [x] Public demo on Streamlit Community Cloud (embedded API, demo mode)
 - [ ] Next: benchmark on public datasets, authentication
 
 ## Project layout

@@ -1,4 +1,4 @@
-# Single-container image for the public demo (Hugging Face Spaces, Docker SDK).
+# Single-container image for the public demo on any Docker host.
 # Runs the FastAPI backend on 127.0.0.1:8000 and the Streamlit UI on port 7860.
 # For local development with PostgreSQL use docker-compose.yml instead.
 FROM python:3.11-slim
@@ -7,7 +7,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Hugging Face runs containers as user 1000
+# Run as an unprivileged user (uid 1000)
 RUN useradd -m -u 1000 user
 WORKDIR /home/user/app
 

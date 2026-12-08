@@ -1,6 +1,9 @@
 """AIDME Streamlit frontend: upload, profile, prepare, train, explain and review."""
 
 import os
+import sys
+import threading
+import time
 from pathlib import Path
 
 import altair as alt
@@ -8,12 +11,64 @@ import pandas as pd
 import requests
 import streamlit as st
 
-API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
-DEMO_MODE = os.getenv("DEMO_MODE", "").lower() in {"1", "true", "yes"}
-SAMPLES = Path(__file__).resolve().parents[1] / "datasets" / "sample"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _setting(name: str, default: str = "") -> str:
+    """Environment variable, else a Streamlit secret (used on Streamlit Community Cloud)."""
+    if os.getenv(name):
+        return os.environ[name]
+    try:
+        return str(st.secrets.get(name, default))
+    except Exception:  # noqa: BLE001 - no secrets file locally
+        return default
+
+
+def _truthy(value: str) -> bool:
+    return value.strip().lower() in {"1", "true", "yes"}
+
+
+DEMO_MODE = _truthy(_setting("DEMO_MODE"))
+EMBEDDED_API = _truthy(_setting("EMBEDDED_API"))
+API_URL = ("http://127.0.0.1:8000" if EMBEDDED_API
+           else _setting("API_URL", "http://localhost:8000")).rstrip("/")
+SAMPLES = ROOT / "datasets" / "sample"
 REPO_URL = "https://github.com/manideepgalipellids/AIDME-autonomous-ML-engineer-project"
 
 st.set_page_config(page_title="AIDME", page_icon="🧠", layout="wide")
+
+
+@st.cache_resource(show_spinner="Starting the AIDME engine (first visit takes a few seconds)...")
+def start_embedded_api() -> bool:
+    """Run the FastAPI backend inside this process (for single-app hosts such as
+    Streamlit Community Cloud). Started once per server process."""
+    data_dir = Path(os.getenv("DATA_DIR", "/tmp/aidme-data"))
+    data_dir.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("DATA_DIR", str(data_dir))
+    os.environ.setdefault("DATABASE_URL", f"sqlite:///{data_dir}/aidme.db")
+    os.environ.setdefault("MAX_UPLOAD_MB", "10")
+    os.environ.setdefault("MLFLOW_DISABLED", "1")  # saves memory on small free hosts
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+
+    import uvicorn
+
+    from backend.main import app as api_app
+
+    server = uvicorn.Server(uvicorn.Config(api_app, host="127.0.0.1", port=8000, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    for _ in range(60):
+        try:
+            if requests.get("http://127.0.0.1:8000/health", timeout=1).ok:
+                return True
+        except requests.RequestException:
+            time.sleep(0.5)
+    return False
+
+
+if EMBEDDED_API and not start_embedded_api():
+    st.error("The AIDME engine did not start. Please reload the page in a minute.")
+    st.stop()
 st.title("AIDME: Autonomous AI Data & ML Engineer")
 st.caption("Upload a messy dataset; AIDME cleans it, trains and explains a model, "
            "and serves predictions once you approve it.")

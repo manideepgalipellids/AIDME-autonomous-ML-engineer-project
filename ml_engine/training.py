@@ -235,7 +235,12 @@ def save_model(result: dict[str, Any], path: Path) -> None:
 
 
 def log_to_mlflow(report: dict[str, Any], model_path: Path | None, run_label: str) -> str | None:
-    """Log one parent run plus one child per model. Never raises; returns the run id."""
+    """Log one parent run plus one child per model. Never raises; returns the run id.
+
+    Set MLFLOW_DISABLED=1 to skip tracking (the public demo does, to save memory).
+    """
+    if os.getenv("MLFLOW_DISABLED", "").lower() in {"1", "true", "yes"}:
+        return None
     try:
         import mlflow
     except Exception:  # noqa: BLE001
