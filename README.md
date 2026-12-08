@@ -1,19 +1,90 @@
 # AIDME: Autonomous AI Data & ML Engineer
 
-Upload a dataset, describe a business problem, get a validated, deployable,
-monitored ML model. Built as a multi-agent system (LangGraph) on top of
-deterministic, tested Python pipelines.
+[![tests](https://github.com/manideepgalipellids/AIDME-autonomous-ML-engineer-project/actions/workflows/tests.yml/badge.svg)](https://github.com/manideepgalipellids/AIDME-autonomous-ML-engineer-project/actions/workflows/tests.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-**Status: Phase 5 (predictions and drift monitoring) complete.** Upload a
-CSV/Excel file, get an automatic data profile, let a LangGraph pipeline clean
-and validate it, cross-validate several models against a baseline, see which
-columns drive the best model (SHAP), approve it, then use it on new data with
-an automatic drift check.
+**Upload a messy CSV and get back a cleaned dataset, a validated model, an
+explanation of what drives it, and a monitored prediction service.** A
+LangGraph multi-agent workflow plans the work; deterministic, tested Python
+does it.
 
-## Design rule
+![Model explanation in the AIDME app](docs/images/explanation.png)
 
-Reliable Python does the data and ML work. LLM agents only plan, choose tools
-and explain. Agents never execute arbitrary generated code.
+## What it does
+
+```mermaid
+flowchart LR
+    A[Upload CSV / Excel] --> B[Profile<br/>quality issues, likely target]
+    B --> C[LangGraph pipeline<br/>Analyst > Quality > Preprocess > Validate<br/>with repair-and-retry]
+    C --> D[Train<br/>cross-validated models<br/>vs. a baseline, MLflow]
+    D --> E[Explain<br/>SHAP per column]
+    E --> F{Human review}
+    F -- approved --> G[Predict on new data<br/>+ drift check]
+    F -- rejected --> D
+```
+
+| Step | Result on the included messy churn sample (1,030 rows) |
+| --- | --- |
+| Profile | Finds 30 duplicate rows, a constant column, about 6% missing charges, `Yes` / `yes ` / `YES` labels, numbers stored as text |
+| Prepare | Fixes all of them automatically: 1,000 clean rows, 6 columns, validation passed |
+| Train | Logistic regression wins (F1 0.43 vs. 0.00 for the baseline that always predicts "no churn") |
+| Explain | Tenure (39%), total charges (29%) and contract type (28%) drive churn; longer tenure lowers it |
+| Predict | On 200 new customers: live F1 0.42, matching the cross-validated estimate |
+| Monitor | Normal new customers: all columns stable. A shifted batch: significant drift on 4 of 5 columns, plus an unseen contract type |
+
+<details>
+<summary>More screenshots</summary>
+
+**Automatic data profile**
+
+![Data profile](docs/images/profile.png)
+
+**Data preparation by the agent pipeline**
+
+![Data preparation](docs/images/prepare.png)
+
+**Cross-validated model comparison against a baseline**
+
+![Model training](docs/images/training.png)
+
+**Predictions with live accuracy (approved models only)**
+
+![Predictions](docs/images/predictions.png)
+
+</details>
+
+## Engineering decisions
+
+- **Agents plan, code acts.** Agents decide *what* to do (which target, which
+  repair from a fixed table, whether to retry); tested Python does it. An
+  optional LLM may pick the target among existing columns and write the
+  summary, but never runs generated code. Without an API key everything works
+  with rule-based fallbacks.
+- **No data leakage.** Imputation, scaling and encoding sit inside the sklearn
+  Pipeline, so every cross-validation fold learns them from its own training part.
+- **Honest metrics.** Models are ranked by F1 (not accuracy, which the
+  "always no" baseline already gets to 65%), and a model that cannot beat the
+  baseline is flagged.
+- **Humans stay in control.** Every model starts as *pending*; only approved
+  models can make predictions, and approving one that does not beat the
+  baseline requires a written reason.
+- **Explanations people can read.** SHAP values are summed back to the original
+  columns, so `contract` is one bar, not one per one-hot category.
+- **Drift that does not cry wolf.** PSI per column, with missing values judged
+  separately, because PSI over-reacts when training data had missing values and
+  new data has none.
+- **Privacy.** With an LLM key set, only aggregate statistics leave the machine;
+  uploads can be deleted with all derived files (GDPR).
+- **Tested.** 75+ pytest tests across profiling, cleaning, the agent graph
+  (including a LangGraph-vs-plain-Python parity check), training, explanations,
+  drift and the API, run on every push by GitHub Actions.
+
+## Tech stack
+
+Python 3.11 · LangGraph · scikit-learn · XGBoost · SHAP · MLflow · FastAPI ·
+SQLAlchemy (SQLite or PostgreSQL) · Streamlit · Docker Compose · pytest ·
+GitHub Actions
 
 ## Quick start (no Docker)
 
@@ -179,7 +250,8 @@ API and LangGraph tests skip themselves if those packages are not installed.
 - [x] Phase 4: SHAP / permutation explanations, human approval
 - [ ] Phase 4b: RAG over past runs, agent memory
 - [x] Phase 5: prediction endpoint for approved models, PSI / KS drift monitoring
-- [ ] Phase 6: benchmark, auth, public deployment, demo video
+- [x] Phase 6: README with screenshots, CI with GitHub Actions
+- [ ] Next: demo video, benchmark on public datasets, authentication, public deployment
 
 ## Project layout
 
@@ -189,7 +261,7 @@ backend/      FastAPI app and services
 ml_engine/    Deterministic data/ML code (profiling, preprocessing, validation)
 agents/       Analyst and Quality agents
 workflows/    LangGraph data-preparation pipeline
-rag/          Retrieval (Phase 4)
+rag/          Retrieval (planned)
 monitoring/   Drift detection (PSI, KS test)
 database/     SQLAlchemy models and connection
 tests/        pytest suite
