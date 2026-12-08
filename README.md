@@ -113,6 +113,21 @@ docker compose up --build
 
 UI on http://localhost:8501, API on http://localhost:8000.
 
+## Public demo (Hugging Face Spaces)
+
+The root `Dockerfile` runs API and UI in one container with `DEMO_MODE=1`:
+a **Try it with sample data** button, one-click sample batches for predictions,
+a 10 MB upload limit, and each visitor only sees their own datasets in the UI.
+Data lives in the container and is wiped when the Space restarts.
+
+```bash
+pip install huggingface_hub
+python scripts/deploy_space.py YOUR_HF_USERNAME/aidme   # creates/updates the Space
+```
+
+Run the same image locally: `docker build -t aidme-demo . && docker run -p 7860:7860 aidme-demo`,
+then open http://localhost:7860.
+
 ## Data preparation pipeline (Phase 2)
 
 ```
@@ -251,7 +266,8 @@ API and LangGraph tests skip themselves if those packages are not installed.
 - [ ] Phase 4b: RAG over past runs, agent memory
 - [x] Phase 5: prediction endpoint for approved models, PSI / KS drift monitoring
 - [x] Phase 6: README with screenshots, CI with GitHub Actions
-- [ ] Next: demo video, benchmark on public datasets, authentication, public deployment
+- [x] Public demo on Hugging Face Spaces (one container, demo mode)
+- [ ] Next: benchmark on public datasets, authentication
 
 ## Project layout
 

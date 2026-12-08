@@ -1,6 +1,7 @@
 """AIDME Streamlit frontend: upload, profile, prepare, train, explain and review."""
 
 import os
+from pathlib import Path
 
 import altair as alt
 import pandas as pd
@@ -8,10 +9,20 @@ import requests
 import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+DEMO_MODE = os.getenv("DEMO_MODE", "").lower() in {"1", "true", "yes"}
+SAMPLES = Path(__file__).resolve().parents[1] / "datasets" / "sample"
+REPO_URL = "https://github.com/manideepgalipellids/AIDME-autonomous-ML-engineer-project"
 
 st.set_page_config(page_title="AIDME", page_icon="🧠", layout="wide")
 st.title("AIDME: Autonomous AI Data & ML Engineer")
-st.caption("Upload a dataset, review its profile, then prepare it for machine learning.")
+st.caption("Upload a messy dataset; AIDME cleans it, trains and explains a model, "
+           "and serves predictions once you approve it.")
+if DEMO_MODE:
+    st.info(
+        "**Public demo.** Click **Try it with sample data** to walk through the whole flow "
+        "in about a minute. Please do not upload personal or confidential data; "
+        f"everything is deleted when the demo restarts. [Source code on GitHub]({REPO_URL})"
+    )
 
 
 def api(method: str, path: str, **kwargs):
@@ -267,26 +278,39 @@ def predict_section(tr: dict) -> None:
         return
     st.caption("Upload new rows with the same columns. The target column is optional: "
                "if it is there, you also get live accuracy on those rows.")
-    upload = st.file_uploader("New data (CSV or Excel)", type=["csv", "tsv", "txt", "xlsx"],
-                              key=f"newdata_{tr['id']}")
     key = f"pred_{tr['id']}"
-    if upload is not None and st.button("Predict", type="primary", key=f"predbtn_{tr['id']}"):
+
+    def run(name: str, content: bytes) -> None:
         with st.spinner("Scoring..."):
             try:
-                resp = api("POST", f"/training/{tr['id']}/predict",
-                           files={"file": (upload.name, upload.getvalue())})
+                resp = api("POST", f"/training/{tr['id']}/predict", files={"file": (name, content)})
             except requests.RequestException as exc:
                 st.error(f"Request failed: {exc}")
-            else:
-                if resp.status_code == 200:
-                    st.session_state[key] = resp.json()
-                else:
-                    st.session_state.pop(key, None)
-                    st.error(resp.json().get("detail", resp.text))
+                return
+        if resp.status_code == 200:
+            st.session_state[key] = resp.json()
+            st.session_state[f"{key}_file"] = name
+        else:
+            st.session_state.pop(key, None)
+            st.error(resp.json().get("detail", resp.text))
+
+    samples = [("new_customers.csv", "Sample: similar new customers"),
+               ("new_customers_drifted.csv", "Sample: changed customer base (drift)")]
+    available = [(f, label) for f, label in samples if (SAMPLES / f).exists()]
+    if available:
+        cols = st.columns(len(available))
+        for col, (fname, label) in zip(cols, available):
+            if col.button(label, key=f"sample_{fname}_{tr['id']}"):
+                run(fname, (SAMPLES / fname).read_bytes())
+    upload = st.file_uploader("Or upload your own file (CSV or Excel)",
+                              type=["csv", "tsv", "txt", "xlsx"], key=f"newdata_{tr['id']}")
+    if upload is not None and st.button("Predict", type="primary", key=f"predbtn_{tr['id']}"):
+        run(upload.name, upload.getvalue())
     result = st.session_state.get(key)
     if not result:
         return
-    st.success(f"Scored {result['n_rows']:,} rows with **{result['model']}**.")
+    st.success(f"Scored {result['n_rows']:,} rows from `{st.session_state.get(key + '_file', 'your file')}` "
+               f"with **{result['model']}**.")
     summary = result["summary"]
     cols = st.columns(max(1, len(summary)))
     for col, (label, value) in zip(cols, summary.items()):
@@ -375,23 +399,39 @@ with st.sidebar:
     except requests.RequestException:
         history = []
         st.error(f"Cannot reach the API at {API_URL}. Is the backend running?")
+    if DEMO_MODE:  # visitors only see their own uploads
+        mine = st.session_state.get("mine", [])
+        history = [h for h in history if h["id"] in mine]
+        if not history:
+            st.caption("Your datasets will appear here.")
     for item in history:
         if st.button(f"{item['filename']} ({item['n_rows']:,} rows)", key=item["id"]):
             st.session_state["selected"] = item["id"]
 
-uploaded = st.file_uploader("Upload a CSV or Excel file", type=["csv", "tsv", "txt", "xlsx"])
-if uploaded and st.button("Analyze dataset", type="primary"):
+def analyze(name: str, content: bytes) -> None:
     with st.spinner("Profiling dataset..."):
         try:
-            resp = api("POST", "/datasets", files={"file": (uploaded.name, uploaded.getvalue())})
+            resp = api("POST", "/datasets", files={"file": (name, content)})
         except requests.RequestException as exc:
             st.error(f"Request failed: {exc}")
-        else:
-            if resp.status_code == 201:
-                st.session_state["selected"] = resp.json()["id"]
-                st.session_state["fresh"] = resp.json()
-            else:
-                st.error(resp.json().get("detail", resp.text))
+            return
+    if resp.status_code == 201:
+        st.session_state["selected"] = resp.json()["id"]
+        st.session_state["fresh"] = resp.json()
+        st.session_state.setdefault("mine", []).append(resp.json()["id"])
+        st.rerun()  # refresh the sidebar list
+    else:
+        st.error(resp.json().get("detail", resp.text))
+
+
+SAMPLE_TRAIN = SAMPLES / "synthetic_dirty_churn.csv"
+if SAMPLE_TRAIN.exists() and st.button(
+    "Try it with sample data", help="A deliberately messy customer-churn dataset (1,030 rows)."
+):
+    analyze(SAMPLE_TRAIN.name, SAMPLE_TRAIN.read_bytes())
+uploaded = st.file_uploader("Or upload your own CSV or Excel file", type=["csv", "tsv", "txt", "xlsx"])
+if uploaded and st.button("Analyze dataset", type="primary"):
+    analyze(uploaded.name, uploaded.getvalue())
 
 selected = st.session_state.get("selected")
 if selected:
