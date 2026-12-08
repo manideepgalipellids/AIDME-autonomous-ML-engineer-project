@@ -141,3 +141,62 @@ def test_train_download_and_guard(client):
 
     assert client.delete(f"/datasets/{ds_id}").status_code == 204
     assert client.get(f"/training/{tr['id']}/model").status_code == 404
+
+
+def _trained(client):
+    ds_id = _upload(client, _prep_csv(240))
+    run = client.post(f"/datasets/{ds_id}/prepare", json={}).json()
+    tr = client.post(f"/prepared/{run['id']}/train", json={"cv_folds": 3}).json()
+    assert tr["status"] == "succeeded"
+    return ds_id, tr
+
+
+def test_explain_is_cached_and_cleaned_up(client):
+    ds_id, tr = _trained(client)
+    assert client.get(f"/training/{tr['id']}/explanation").status_code == 404
+
+    resp = client.post(f"/training/{tr['id']}/explain", json={"method": "permutation"})
+    assert resp.status_code == 200
+    ex = resp.json()
+    assert ex["method"] == "permutation"
+    names = {f["feature"] for f in ex["report"]["features"]}
+    assert names <= {"tenure", "charges", "plan"} and names
+
+    # second call returns the cached result, refresh recomputes
+    again = client.post(f"/training/{tr['id']}/explain", json={}).json()
+    assert again["report"] == ex["report"]
+    assert client.get(f"/training/{tr['id']}/explanation").status_code == 200
+    assert client.post(
+        f"/training/{tr['id']}/explain", json={"method": "permutation", "refresh": True}
+    ).status_code == 200
+
+    assert client.post("/training/nope/explain", json={}).status_code == 404
+    assert client.delete(f"/datasets/{ds_id}").status_code == 204
+    assert client.get(f"/training/{tr['id']}/explanation").status_code == 404
+
+
+def test_review_pending_approve_reject(client):
+    ds_id, tr = _trained(client)
+    assert tr["review"]["decision"] == "pending"
+
+    resp = client.post(f"/training/{tr['id']}/review", json={"decision": "maybe"})
+    assert resp.status_code == 422
+
+    note = "Explanations look sensible."
+    if tr["report"]["beats_baseline"] is False:  # approval without a reason is refused
+        refused = client.post(f"/training/{tr['id']}/review", json={"decision": "approved"})
+        assert refused.status_code == 422
+    resp = client.post(
+        f"/training/{tr['id']}/review", json={"decision": "approved", "note": note}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["review"]["decision"] == "approved"
+    assert client.get(f"/training/{tr['id']}").json()["review"]["note"] == note
+
+    # a decision can be changed, and the list shows the latest one
+    client.post(f"/training/{tr['id']}/review", json={"decision": "rejected"})
+    listed = client.get(f"/prepared/{tr['prepared_run_id']}/training").json()
+    assert listed[0]["review"]["decision"] == "rejected"
+
+    assert client.delete(f"/datasets/{ds_id}").status_code == 204
+    assert client.get(f"/training/{tr['id']}").status_code == 404

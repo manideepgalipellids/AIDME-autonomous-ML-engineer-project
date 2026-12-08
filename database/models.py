@@ -70,3 +70,33 @@ class TrainingRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+
+
+class Explanation(Base):
+    """Cached global explanation (SHAP or permutation importance) of a trained model."""
+
+    __tablename__ = "explanations"
+
+    training_run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("training_runs.id"), primary_key=True
+    )
+    method: Mapped[str] = mapped_column(String(20))  # shap | permutation
+    report: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class ModelReview(Base):
+    """Human decision on a trained model. No row means the model is still pending."""
+
+    __tablename__ = "model_reviews"
+
+    training_run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("training_runs.id"), primary_key=True
+    )
+    decision: Mapped[str] = mapped_column(String(20))  # approved | rejected
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )

@@ -1,4 +1,4 @@
-"""AIDME API (Phase 1): upload a dataset, get a profile and summary."""
+"""AIDME API: upload, profile, prepare, train, explain and review models."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 from typing import Literal
@@ -18,9 +19,10 @@ from sqlalchemy.orm import Session
 
 from backend.services.summary import summarize_profile
 from database.connection import get_db, init_db
-from database.models import Dataset, PreparedRun, TrainingRun
+from database.models import Dataset, Explanation, ModelReview, PreparedRun, TrainingRun
+from ml_engine.explain import explain_model
 from ml_engine.profiling import load_dataframe, profile_dataframe
-from ml_engine.training import log_to_mlflow, save_model, train_models
+from ml_engine.training import load_model, log_to_mlflow, save_model, train_models
 from workflows.data_pipeline import result_report, run_pipeline
 
 logger = logging.getLogger("aidme.api")
@@ -43,7 +45,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="AIDME API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="AIDME API", version="0.4.0", lifespan=lifespan)
 
 
 def _summary_row(ds: Dataset) -> dict:
@@ -135,6 +137,10 @@ def delete_dataset(dataset_id: str, db: Session = Depends(get_db)) -> None:
     runs = db.scalars(select(PreparedRun).where(PreparedRun.dataset_id == dataset_id)).all()
     for run in runs:
         for tr in db.scalars(select(TrainingRun).where(TrainingRun.prepared_run_id == run.id)).all():
+            for child in (db.get(Explanation, tr.id), db.get(ModelReview, tr.id)):
+                if child is not None:
+                    db.delete(child)
+            db.flush()
             if tr.model_path:
                 Path(tr.model_path).unlink(missing_ok=True)
             db.delete(tr)
@@ -265,7 +271,17 @@ class TrainRequest(BaseModel):
     cv_folds: int = Field(default=5, ge=2, le=10)
 
 
-def _training_detail(tr: TrainingRun) -> dict:
+def _review_info(review: ModelReview | None) -> dict:
+    if review is None:
+        return {"decision": "pending", "note": None, "decided_at": None}
+    return {
+        "decision": review.decision,
+        "note": review.note,
+        "decided_at": review.decided_at.isoformat() if review.decided_at else None,
+    }
+
+
+def _training_detail(tr: TrainingRun, review: ModelReview | None = None) -> dict:
     return {
         "id": tr.id,
         "prepared_run_id": tr.prepared_run_id,
@@ -275,6 +291,7 @@ def _training_detail(tr: TrainingRun) -> dict:
         "mlflow_run_id": tr.mlflow_run_id,
         "created_at": tr.created_at.isoformat() if tr.created_at else None,
         "report": tr.report,
+        "review": _review_info(review),
     }
 
 
@@ -323,7 +340,7 @@ def list_training_runs(run_id: str, db: Session = Depends(get_db)) -> list[dict]
         select(TrainingRun).where(TrainingRun.prepared_run_id == run_id)
         .order_by(TrainingRun.created_at.desc()).limit(20)
     )
-    return [_training_detail(r) for r in rows]
+    return [_training_detail(r, db.get(ModelReview, r.id)) for r in rows]
 
 
 @app.get("/training/{training_id}/model")
@@ -335,3 +352,108 @@ def download_model(training_id: str, db: Session = Depends(get_db)) -> FileRespo
         tr.model_path, media_type="application/octet-stream",
         filename=f"model_{training_id[:8]}.joblib",
     )
+
+
+# --------------------------------------------------------------------------- #
+# Explanations and human review (Phase 4)
+# --------------------------------------------------------------------------- #
+def _succeeded_training(training_id: str, db: Session) -> TrainingRun:
+    tr = db.get(TrainingRun, training_id)
+    if tr is None:
+        raise HTTPException(404, "Training run not found.")
+    if tr.status != "succeeded" or not tr.model_path:
+        raise HTTPException(409, "Only a successful training run has a model.")
+    return tr
+
+
+@app.get("/training/{training_id}")
+def get_training_run(training_id: str, db: Session = Depends(get_db)) -> dict:
+    tr = db.get(TrainingRun, training_id)
+    if tr is None:
+        raise HTTPException(404, "Training run not found.")
+    return _training_detail(tr, db.get(ModelReview, training_id))
+
+
+class ExplainRequest(BaseModel):
+    method: Literal["auto", "shap", "permutation"] = "auto"
+    refresh: bool = False
+
+
+def _explanation_detail(ex: Explanation) -> dict:
+    return {
+        "training_run_id": ex.training_run_id,
+        "method": ex.method,
+        "created_at": ex.created_at.isoformat() if ex.created_at else None,
+        "report": ex.report,
+    }
+
+
+@app.post("/training/{training_id}/explain")
+def explain_training(
+    training_id: str, req: ExplainRequest, db: Session = Depends(get_db)
+) -> dict:
+    """Which columns drive the model? Cached; pass refresh=true to recompute."""
+    import pandas as pd
+
+    tr = _succeeded_training(training_id, db)
+    cached = db.get(Explanation, training_id)
+    if cached is not None and not req.refresh:
+        return _explanation_detail(cached)
+
+    run = db.get(PreparedRun, tr.prepared_run_id)
+    if run is None or not run.output_path or not Path(run.output_path).exists():
+        raise HTTPException(410, "The prepared data is gone; prepare and train again.")
+    if not Path(tr.model_path).exists():
+        raise HTTPException(410, "The model file is gone; train again.")
+    try:
+        report = explain_model(
+            load_model(Path(tr.model_path)), pd.read_csv(run.output_path), method=req.method
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    if cached is not None:
+        db.delete(cached)
+        db.flush()
+    record = Explanation(training_run_id=training_id, method=report["method"], report=report)
+    db.add(record)
+    db.commit()
+    return _explanation_detail(record)
+
+
+@app.get("/training/{training_id}/explanation")
+def get_explanation(training_id: str, db: Session = Depends(get_db)) -> dict:
+    if db.get(TrainingRun, training_id) is None:
+        raise HTTPException(404, "Training run not found.")
+    ex = db.get(Explanation, training_id)
+    if ex is None:
+        raise HTTPException(404, "No explanation yet; POST /training/{id}/explain first.")
+    return _explanation_detail(ex)
+
+
+class ReviewRequest(BaseModel):
+    decision: Literal["approved", "rejected"]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+@app.post("/training/{training_id}/review")
+def review_training(
+    training_id: str, req: ReviewRequest, db: Session = Depends(get_db)
+) -> dict:
+    """Record a human decision. Approving a model that does not beat the
+    baseline needs a written reason, so that choice is deliberate and on record."""
+    tr = _succeeded_training(training_id, db)
+    note = (req.note or "").strip() or None
+    if req.decision == "approved" and tr.report.get("beats_baseline") is False and not note:
+        raise HTTPException(
+            422, "This model does not beat the baseline; add a note explaining the approval."
+        )
+    review = db.get(ModelReview, training_id)
+    if review is None:
+        review = ModelReview(training_run_id=training_id, decision=req.decision, note=note)
+        db.add(review)
+    else:
+        review.decision, review.note = req.decision, note
+        review.decided_at = datetime.now(timezone.utc)
+    db.commit()
+    return _training_detail(tr, review)

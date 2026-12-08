@@ -1,7 +1,8 @@
-"""AIDME Streamlit frontend (Phase 1): upload a dataset and view its profile."""
+"""AIDME Streamlit frontend: upload, profile, prepare, train, explain and review."""
 
 import os
 
+import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
@@ -142,6 +143,88 @@ def show_training(tr: dict) -> None:
                                file_name=f"model_{tr['id'][:8]}.joblib", key=f"mdl_{tr['id']}")
     if tr.get("mlflow_run_id"):
         st.caption(f"Logged to MLflow (run {tr['mlflow_run_id'][:8]}). Open it with: mlflow ui --backend-store-uri sqlite:///mlflow.db")
+    if tr["has_model"]:
+        explanation_section(tr)
+        review_section(tr)
+
+
+def show_explanation(ex: dict) -> None:
+    report = ex["report"]
+    rows = pd.DataFrame(report["features"])
+    if rows.empty:
+        st.write("No features to explain.")
+        return
+    title = "SHAP" if report["method"] == "shap" else "Permutation importance"
+    st.caption(
+        f"{title} for **{report['model']}** ({report['explainer']}), "
+        f"on {report['n_rows_explained']:,} rows of the prepared data."
+    )
+    chart = (
+        alt.Chart(rows)
+        .mark_bar()
+        .encode(
+            x=alt.X("share_pct:Q", title="Share of importance (%)"),
+            y=alt.Y("feature:N", sort="-x", title=None),
+            tooltip=["feature", "share_pct", "importance", "direction"],
+        )
+        .properties(height=max(120, 28 * len(rows)))
+    )
+    st.altair_chart(chart)
+    st.dataframe(rows, hide_index=True)
+    for note in report["notes"]:
+        st.caption(note)
+
+
+def explanation_section(tr: dict) -> None:
+    st.markdown("#### Why does the model predict this?")
+    key = f"expl_{tr['id']}"
+    if key not in st.session_state:  # show a cached explanation if one exists
+        resp = api("GET", f"/training/{tr['id']}/explanation")
+        st.session_state[key] = resp.json() if resp.status_code == 200 else None
+    if st.session_state[key] is None:
+        if st.button("Explain model", key=f"explbtn_{tr['id']}"):
+            with st.spinner("Computing explanations..."):
+                try:
+                    resp = api("POST", f"/training/{tr['id']}/explain", json={})
+                except requests.RequestException as exc:
+                    st.error(f"Request failed: {exc}")
+                else:
+                    if resp.status_code == 200:
+                        st.session_state[key] = resp.json()
+                        st.rerun()
+                    else:
+                        st.error(resp.json().get("detail", resp.text))
+    else:
+        show_explanation(st.session_state[key])
+
+
+def review_section(tr: dict) -> None:
+    st.markdown("#### Human review")
+    review = tr.get("review") or {"decision": "pending"}
+    decision = review["decision"]
+    if decision == "approved":
+        st.success(f"Approved{': ' + review['note'] if review.get('note') else ''}")
+    elif decision == "rejected":
+        st.error(f"Rejected{': ' + review['note'] if review.get('note') else ''}")
+    else:
+        st.info("Pending: this model is not final until a person approves it.")
+    if tr["report"].get("beats_baseline") is False:
+        st.caption("This model does not beat the baseline, so approving it needs a note.")
+    note = st.text_input("Note (optional)", key=f"note_{tr['id']}",
+                         placeholder="e.g. Checked the explanations; tenure and contract make sense.")
+    c1, c2 = st.columns(2)
+    choice = None
+    if c1.button("Approve model", type="primary", key=f"approvebtn_{tr['id']}"):
+        choice = "approved"
+    if c2.button("Reject model", key=f"rejectbtn_{tr['id']}"):
+        choice = "rejected"
+    if choice:
+        resp = api("POST", f"/training/{tr['id']}/review", json={"decision": choice, "note": note})
+        if resp.status_code == 200:
+            st.session_state[f"train_{tr['prepared_run_id']}"] = resp.json()
+            st.rerun()
+        else:
+            st.error(resp.json().get("detail", resp.text))
 
 
 def training_section(run: dict) -> None:

@@ -4,9 +4,10 @@ Upload a dataset, describe a business problem, get a validated, deployable,
 monitored ML model. Built as a multi-agent system (LangGraph) on top of
 deterministic, tested Python pipelines.
 
-**Status: Phase 3 (model training) complete.** Upload a CSV/Excel file, get
-an automatic data profile and summary, then run a LangGraph pipeline that picks
-the target, cleans the data, validates it and returns a model-ready CSV.
+**Status: Phase 4 (explanations and human review) complete.** Upload a
+CSV/Excel file, get an automatic data profile, let a LangGraph pipeline clean
+and validate it, cross-validate several models against a baseline, see which
+columns drive the best model (SHAP), and approve or reject it.
 
 ## Design rule
 
@@ -88,6 +89,27 @@ Random Forest and XGBoost (if installed) against a trivial baseline.
 - If MLflow is installed, each run is logged (parent run + one child per model):
   `mlflow ui --backend-store-uri sqlite:///mlflow.db`
 
+## Explanations and human review (Phase 4)
+
+`POST /training/{id}/explain` explains the trained model; the result is cached
+(`GET /training/{id}/explanation`, or `"refresh": true` to recompute).
+
+- **SHAP** for tree models (TreeExplainer) and linear models (LinearExplainer).
+  Values are computed on the model's preprocessed features and **summed back to
+  the original columns**, so a one-hot column such as `contract` is one bar, not
+  three. For numeric columns the report says whether higher values push the
+  prediction up or down.
+- **Permutation importance** is the fallback when SHAP is not installed or does
+  not support the model: how much the score drops when a column is shuffled.
+- Explanations use (a sample of) the prepared training data, so they describe
+  what the model learned, not how well it generalises.
+
+`POST /training/{id}/review` with `{"decision": "approved" | "rejected", "note": ...}`
+records a human decision. Every trained model starts as **pending**. Approving a
+model that does not beat the baseline requires a written note, so that choice is
+deliberate and on record. The UI shows the explanation chart next to the
+Approve / Reject buttons, so the reviewer sees *why* before deciding.
+
 ## Tests
 
 ```bash
@@ -96,7 +118,9 @@ pytest
 
 `test_ml.py` covers profiling, `test_preprocessing.py` cleaning and validation,
 `test_pipeline.py` the agents and workflow (including retry and failure paths,
-and a LangGraph-vs-Python parity check), `test_api.py` the HTTP endpoints. The
+and a LangGraph-vs-Python parity check), `test_training.py` model comparison,
+`test_explain.py` SHAP and permutation explanations (checking they find the one
+column that really drives the target), `test_api.py` the HTTP endpoints. The
 API and LangGraph tests skip themselves if those packages are not installed.
 
 ## Sample data
@@ -124,7 +148,8 @@ API and LangGraph tests skip themselves if those packages are not installed.
 - [x] Phase 1: upload, profiling, summary, API, UI, Docker
 - [x] Phase 2: LangGraph graph (Analyst, Quality, Preprocess, Validate) with retry
 - [x] Phase 3: cross-validated model comparison, baseline check, MLflow logging
-- [ ] Phase 4: SHAP, human approval, retries, RAG, memory
+- [x] Phase 4: SHAP / permutation explanations, human approval
+- [ ] Phase 4b: RAG over past runs, agent memory
 - [ ] Phase 5: deployment packages, Evidently drift monitoring
 - [ ] Phase 6: benchmark, auth, public deployment, demo video
 
