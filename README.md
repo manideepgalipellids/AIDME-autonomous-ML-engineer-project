@@ -3,11 +3,16 @@
 [![tests](https://github.com/manideepgalipellids/AIDME-autonomous-ML-engineer-project/actions/workflows/tests.yml/badge.svg)](https://github.com/manideepgalipellids/AIDME-autonomous-ML-engineer-project/actions/workflows/tests.yml)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Live demo](https://img.shields.io/badge/live%20demo-open%20the%20app-FF4B4B?logo=streamlit&logoColor=white)](https://aidme-autonomous-ml-engineer-project-mqxiocr6zxuypfd6ovqbvs.streamlit.app)
 
 **Upload a messy CSV and get back a cleaned dataset, a validated model, an
 explanation of what drives it, and a monitored prediction service.** A
 LangGraph multi-agent workflow plans the work; deterministic, tested Python
 does it.
+
+**[Try the live demo](https://aidme-autonomous-ml-engineer-project-mqxiocr6zxuypfd6ovqbvs.streamlit.app)**: click *Try it with sample data* and go from a
+messy CSV to an approved, explained model with drift monitoring in about a
+minute. (If the app was asleep, it wakes up in under a minute.)
 
 ![Model explanation in the AIDME app](docs/images/explanation.png)
 

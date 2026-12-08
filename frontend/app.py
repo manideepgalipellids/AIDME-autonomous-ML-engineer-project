@@ -196,7 +196,7 @@ def show_training(tr: dict) -> None:
     rows = []
     for r in report["results"]:
         if r["status"] == "ok":
-            rows.append({"rank": r.get("rank", "-"), "model": r["model"],
+            rows.append({"rank": str(r.get("rank", "-")), "model": r["model"],
                          **{k: v for k, v in r["metrics"].items() if not k.endswith("_std")}})
         else:
             rows.append({"rank": "-", "model": r["model"], "error": r["error"]})
@@ -218,6 +218,8 @@ def show_training(tr: dict) -> None:
 def show_explanation(ex: dict) -> None:
     report = ex["report"]
     rows = pd.DataFrame(report["features"])
+    if "direction" in rows:  # categories have no up/down direction
+        rows["direction"] = rows["direction"].fillna("n/a (category)")
     if rows.empty:
         st.write("No features to explain.")
         return
