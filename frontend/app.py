@@ -150,7 +150,7 @@ def training_section(run: dict) -> None:
     st.divider()
     st.subheader("Train and compare models")
     folds = st.slider("Cross-validation folds", 2, 10, 5, key=f"folds_{run['id']}")
-    if st.button("Train models", type="primary", key=f"train_{run['id']}"):
+    if st.button("Train models", type="primary", key=f"trainbtn_{run['id']}"):
         with st.spinner("Training (this can take a minute)..."):
             try:
                 resp = api("POST", f"/prepared/{run['id']}/train", json={"cv_folds": folds})
