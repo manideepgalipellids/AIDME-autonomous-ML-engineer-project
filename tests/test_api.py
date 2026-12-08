@@ -200,3 +200,46 @@ def test_review_pending_approve_reject(client):
 
     assert client.delete(f"/datasets/{ds_id}").status_code == 204
     assert client.get(f"/training/{tr['id']}").status_code == 404
+
+
+def _new_rows_csv(n: int = 120, shift: int = 0) -> bytes:
+    lines = ["customer_id,tenure,charges,plan,churn"]
+    for i in range(n):
+        plan = ["basic", "pro", "team"][i % 3]
+        churn = "Yes" if (i * 7) % 10 < 3 else "No"
+        lines.append(f"N{i},{i % 60 + 1 + shift},{50 + (i * 13) % 40 + shift}.5,{plan},{churn}")
+    return ("\n".join(lines) + "\n").encode()
+
+
+def test_predict_needs_approval_then_scores_and_checks_drift(client):
+    ds_id, tr = _trained(client)
+    files = {"file": ("new.csv", _new_rows_csv(), "text/csv")}
+
+    # not approved yet: predictions are refused, but a drift check is allowed
+    assert client.post(f"/training/{tr['id']}/predict", files=files).status_code == 409
+    drift = client.post(f"/training/{tr['id']}/drift", files=files)
+    assert drift.status_code == 200
+    assert drift.json()["drift"]["status"] in {"stable", "moderate"}
+
+    client.post(f"/training/{tr['id']}/review",
+                json={"decision": "approved", "note": "Test approval."})
+    resp = client.post(f"/training/{tr['id']}/predict", files=files)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["n_rows"] == 120 and len(body["predictions"]) == 120
+    assert set(body["summary"]) <= {"Yes", "No"}
+    assert body["live_metrics"]["n_labelled"] == 120  # the file had the churn column
+    assert body["drift"]["n_current"] == 120
+
+    shifted = {"file": ("shifted.csv", _new_rows_csv(shift=200), "text/csv")}
+    assert client.post(
+        f"/training/{tr['id']}/drift", files=shifted
+    ).json()["drift"]["status"] == "significant"
+
+    missing = {"file": ("bad.csv", b"customer_id,plan\nN1,basic\n", "text/csv")}
+    assert client.post(f"/training/{tr['id']}/predict", files=missing).status_code == 422
+    wrong_type = {"file": ("x.exe", b"abc", "application/octet-stream")}
+    assert client.post(f"/training/{tr['id']}/predict", files=wrong_type).status_code == 415
+
+    assert client.delete(f"/datasets/{ds_id}").status_code == 204
+    assert client.post(f"/training/{tr['id']}/predict", files=files).status_code == 404

@@ -21,6 +21,8 @@ from backend.services.summary import summarize_profile
 from database.connection import get_db, init_db
 from database.models import Dataset, Explanation, ModelReview, PreparedRun, TrainingRun
 from ml_engine.explain import explain_model
+from ml_engine.serving import clean_for_prediction, predict_new_data
+from monitoring.drift import drift_report
 from ml_engine.profiling import load_dataframe, profile_dataframe
 from ml_engine.training import load_model, log_to_mlflow, save_model, train_models
 from workflows.data_pipeline import result_report, run_pipeline
@@ -457,3 +459,76 @@ def review_training(
         review.decided_at = datetime.now(timezone.utc)
     db.commit()
     return _training_detail(tr, review)
+
+
+# --------------------------------------------------------------------------- #
+# Predictions and drift monitoring (Phase 5)
+# --------------------------------------------------------------------------- #
+def _read_upload(file: UploadFile):
+    filename = Path(file.filename or "upload").name
+    ext = Path(filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            415, f"Unsupported file type '{ext}'. Allowed: {sorted(ALLOWED_EXTENSIONS)}"
+        )
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"File too large (limit {MAX_UPLOAD_BYTES // 2**20} MB).")
+    try:
+        return load_dataframe(content, filename)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _serving_context(tr: TrainingRun, db: Session):
+    """(model bundle, cleaning plan, prepared training data) for a training run."""
+    import pandas as pd
+
+    run = db.get(PreparedRun, tr.prepared_run_id)
+    if run is None or not run.output_path or not Path(run.output_path).exists():
+        raise HTTPException(410, "The prepared training data is gone; prepare and train again.")
+    if not Path(tr.model_path).exists():
+        raise HTTPException(410, "The model file is gone; train again.")
+    plan = (run.report or {}).get("plan") or {}
+    return load_model(Path(tr.model_path)), plan, pd.read_csv(run.output_path)
+
+
+@app.post("/training/{training_id}/predict")
+def predict(
+    training_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)
+) -> dict:
+    """Score new rows with an APPROVED model, and check them for drift.
+
+    The file is cleaned like the training data. If it also contains the target
+    column, live metrics on those labelled rows are returned too.
+    """
+    tr = _succeeded_training(training_id, db)
+    review = db.get(ModelReview, training_id)
+    if review is None or review.decision != "approved":
+        raise HTTPException(409, "Approve this model before using it for predictions.")
+    df = _read_upload(file)
+    bundle, plan, reference = _serving_context(tr, db)
+    features = list(bundle["feature_names"])
+    try:
+        out = predict_new_data(bundle, df, plan, reference)
+        drift = drift_report(reference[features], out["features"], features)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"training_run_id": training_id, **out["result"], "drift": drift}
+
+
+@app.post("/training/{training_id}/drift")
+def check_drift(
+    training_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)
+) -> dict:
+    """Compare new data with the model's training data (no approval needed)."""
+    tr = _succeeded_training(training_id, db)
+    df = _read_upload(file)
+    bundle, plan, reference = _serving_context(tr, db)
+    features = list(bundle["feature_names"])
+    try:
+        X, notes = clean_for_prediction(df, plan, reference, features)
+        drift = drift_report(reference[features], X, features)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"training_run_id": training_id, "notes": notes, "drift": drift}

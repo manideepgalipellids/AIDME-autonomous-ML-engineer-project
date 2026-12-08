@@ -146,6 +146,7 @@ def show_training(tr: dict) -> None:
     if tr["has_model"]:
         explanation_section(tr)
         review_section(tr)
+        predict_section(tr)
 
 
 def show_explanation(ex: dict) -> None:
@@ -164,10 +165,11 @@ def show_explanation(ex: dict) -> None:
         .mark_bar()
         .encode(
             x=alt.X("share_pct:Q", title="Share of importance (%)"),
-            y=alt.Y("feature:N", sort="-x", title=None),
+            y=alt.Y("feature:N", sort="-x", title=None,
+                    axis=alt.Axis(labelOverlap=False, labelLimit=260)),
             tooltip=["feature", "share_pct", "importance", "direction"],
         )
-        .properties(height=max(120, 28 * len(rows)))
+        .properties(height=max(140, 40 * len(rows)))
     )
     st.altair_chart(chart)
     st.dataframe(rows, hide_index=True)
@@ -225,6 +227,82 @@ def review_section(tr: dict) -> None:
             st.rerun()
         else:
             st.error(resp.json().get("detail", resp.text))
+
+
+DRIFT_ICON = {"stable": "🟢", "moderate": "🟡", "significant": "🔴"}
+
+
+def show_drift(drift: dict) -> None:
+    status = drift["status"]
+    text = {
+        "stable": "New data looks like the training data.",
+        "moderate": "Some columns have shifted a little.",
+        "significant": "New data differs clearly from the training data.",
+    }[status]
+    st.markdown(f"**Drift check:** {DRIFT_ICON[status]} {text}")
+    rows = [
+        {
+            "": DRIFT_ICON[c["status"]],
+            "column": c["column"],
+            "PSI": c["psi"],
+            "status": c["status"],
+            "mean (train)": c.get("mean_reference"),
+            "mean (new)": c.get("mean_current"),
+            "missing % (train)": c["missing_reference_pct"],
+            "missing % (new)": c["missing_current_pct"],
+            "new categories": ", ".join(c.get("new_categories", [])),
+        }
+        for c in drift["columns"]
+    ]
+    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    for note in drift["notes"]:
+        st.warning(note)
+    st.caption("PSI below 0.1 is stable, 0.1 to 0.25 a moderate shift, above 0.25 a significant shift.")
+
+
+def predict_section(tr: dict) -> None:
+    st.markdown("#### Use the model on new data")
+    if (tr.get("review") or {}).get("decision") != "approved":
+        st.caption("Approve the model above to use it for predictions.")
+        return
+    st.caption("Upload new rows with the same columns. The target column is optional: "
+               "if it is there, you also get live accuracy on those rows.")
+    upload = st.file_uploader("New data (CSV or Excel)", type=["csv", "tsv", "txt", "xlsx"],
+                              key=f"newdata_{tr['id']}")
+    key = f"pred_{tr['id']}"
+    if upload is not None and st.button("Predict", type="primary", key=f"predbtn_{tr['id']}"):
+        with st.spinner("Scoring..."):
+            try:
+                resp = api("POST", f"/training/{tr['id']}/predict",
+                           files={"file": (upload.name, upload.getvalue())})
+            except requests.RequestException as exc:
+                st.error(f"Request failed: {exc}")
+            else:
+                if resp.status_code == 200:
+                    st.session_state[key] = resp.json()
+                else:
+                    st.session_state.pop(key, None)
+                    st.error(resp.json().get("detail", resp.text))
+    result = st.session_state.get(key)
+    if not result:
+        return
+    st.success(f"Scored {result['n_rows']:,} rows with **{result['model']}**.")
+    summary = result["summary"]
+    cols = st.columns(max(1, len(summary)))
+    for col, (label, value) in zip(cols, summary.items()):
+        col.metric(f"{result['target']} = {label}" if result["task"] == "classification" else label,
+                   f"{value:,}" if isinstance(value, int) else value)
+    live = result.get("live_metrics") or {}
+    if live:
+        shown = ", ".join(f"{k} {v}" for k, v in live.items() if k != "n_labelled")
+        st.info(f"Live check on {live['n_labelled']:,} labelled rows: {shown}")
+    for note in result["notes"]:
+        st.warning(note)
+    preds = pd.DataFrame(result["predictions"])
+    st.dataframe(preds.head(200), hide_index=True)
+    st.download_button("Download predictions (CSV)", preds.to_csv(index=False).encode(),
+                       file_name=f"predictions_{tr['id'][:8]}.csv", key=f"preddl_{tr['id']}")
+    show_drift(result["drift"])
 
 
 def training_section(run: dict) -> None:

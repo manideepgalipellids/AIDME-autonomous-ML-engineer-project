@@ -1,0 +1,201 @@
+customer_id,tenure_months,monthly_charges,total_charges,contract,paperless_billing,country,churn
+N800000,9,104.12,937.08,Month-to-month,No,DE,No
+N800001,4,66.98,267.92,Month-to-month,Yes,DE,Yes
+N800002,3,85.49,256.47,Month-to-month,No,DE,Yes
+N800003,12,83.71,1004.52,Month-to-month,No,DE,No
+N800004,3,92.16,276.48,One year,Yes,DE,Yes
+N800005,4,88.96,355.84,Month-to-month,Yes,DE,Yes
+N800006,8,73.39,587.12,Month-to-month,Yes,DE,Yes
+N800007,10,120.6,1206.0,Month-to-month,No,DE,Yes
+N800008,8,92.66,741.28,Month-to-month,Yes,DE,No
+N800009,11,69.87,768.57,Month-to-month,Yes,DE,Yes
+N800010,1,76.63,76.63,Month-to-month,Yes,DE,Yes
+N800011,5,91.46,457.3,One year,No,DE,Yes
+N800012,7,99.19,694.33,One year,Yes,DE,Yes
+N800013,6,69.87,419.22,Month-to-month,No,DE,No
+N800014,5,100.67,503.35,Month-to-month,No,DE,Yes
+N800015,5,69.4,347.0,Month-to-month,Yes,DE,Yes
+N800016,1,78.08,78.08,Month-to-month,Yes,DE,Yes
+N800017,2,102.8,205.6,Month-to-month,Yes,DE,Yes
+N800018,7,115.51,808.57,Month-to-month,Yes,DE,Yes
+N800019,6,88.73,532.38,Month-to-month,Yes,DE,No
+N800020,12,85.36,1024.32,One year,No,DE,Yes
+N800021,3,109.02,327.06,Month-to-month,Yes,DE,No
+N800022,11,73.92,813.12,Month-to-month,No,DE,Yes
+N800023,4,94.17,376.68,Month-to-month,No,DE,Yes
+N800024,2,93.5,187.0,Month-to-month,Yes,DE,Yes
+N800025,3,105.14,315.42,Month-to-month,No,DE,Yes
+N800026,5,94.48,472.4,One year,Yes,DE,Yes
+N800027,3,86.0,258.0,Month-to-month,No,DE,Yes
+N800028,11,99.22,1091.42,Month-to-month,No,DE,Yes
+N800029,10,73.1,731.0,Month-to-month,No,DE,No
+N800030,10,102.21,1022.1,Month-to-month,No,DE,No
+N800031,6,79.91,479.46,Month-to-month,No,DE,Yes
+N800032,1,76.34,76.34,Weekly,No,DE,Yes
+N800033,4,84.49,337.96,Month-to-month,Yes,DE,Yes
+N800034,6,90.69,544.14,Month-to-month,Yes,DE,Yes
+N800035,8,100.66,805.28,Month-to-month,No,DE,Yes
+N800036,6,86.81,520.86,Month-to-month,No,DE,Yes
+N800037,8,101.04,808.32,Month-to-month,No,DE,No
+N800038,5,104.63,523.15,Month-to-month,Yes,DE,Yes
+N800039,8,88.41,707.28,Month-to-month,No,DE,Yes
+N800040,1,75.28,75.28,Month-to-month,Yes,DE,Yes
+N800041,11,103.8,1141.8,One year,No,DE,Yes
+N800042,7,94.13,658.91,Month-to-month,Yes,DE,Yes
+N800043,2,58.27,116.54,Month-to-month,No,DE,No
+N800044,10,75.18,751.8,Month-to-month,No,DE,Yes
+N800045,5,92.15,460.75,One year,Yes,DE,No
+N800046,11,69.42,763.62,Month-to-month,Yes,DE,Yes
+N800047,4,79.78,319.12,Month-to-month,Yes,DE,Yes
+N800048,11,64.31,707.41,Month-to-month,No,DE,Yes
+N800049,1,96.03,96.03,Month-to-month,Yes,DE,No
+N800050,6,93.62,561.72,One year,Yes,DE,No
+N800051,3,92.64,277.92,Month-to-month,Yes,DE,No
+N800052,6,111.71,670.26,Month-to-month,No,DE,Yes
+N800053,5,84.71,423.55,Month-to-month,No,DE,Yes
+N800054,12,85.66,1027.92,Month-to-month,Yes,DE,No
+N800055,5,120.3,601.5,Month-to-month,Yes,DE,No
+N800056,10,70.49,704.9,Weekly,Yes,DE,Yes
+N800057,8,100.94,807.52,Month-to-month,Yes,DE,Yes
+N800058,5,70.27,351.35,Month-to-month,No,DE,Yes
+N800059,6,93.54,561.24,Month-to-month,No,DE,No
+N800060,1,121.74,121.74,Month-to-month,Yes,DE,Yes
+N800061,8,94.07,752.56,Month-to-month,Yes,DE,No
+N800062,5,78.42,392.1,Month-to-month,No,DE,Yes
+N800063,3,125.76,377.28,Month-to-month,No,DE,No
+N800064,2,81.84,163.68,Month-to-month,Yes,DE,Yes
+N800065,2,86.91,173.82,One year,No,DE,Yes
+N800066,11,94.57,1040.27,Month-to-month,Yes,DE,No
+N800067,4,69.86,279.44,One year,No,DE,Yes
+N800068,11,106.73,1174.03,Month-to-month,No,DE,Yes
+N800069,2,114.28,228.56,Month-to-month,No,DE,Yes
+N800070,1,101.38,101.38,Month-to-month,Yes,DE,No
+N800071,5,94.96,474.8,Month-to-month,No,DE,Yes
+N800072,12,87.76,1053.12,Month-to-month,No,DE,Yes
+N800073,6,103.3,619.8,Month-to-month,Yes,DE,No
+N800074,9,42.75,384.75,Month-to-month,No,DE,Yes
+N800075,9,88.13,793.17,Month-to-month,Yes,DE,Yes
+N800076,8,93.84,750.72,Weekly,No,DE,Yes
+N800077,11,60.22,662.42,Month-to-month,No,DE,Yes
+N800078,4,96.39,385.56,Month-to-month,No,DE,Yes
+N800079,1,88.09,88.09,Month-to-month,Yes,DE,Yes
+N800080,2,89.48,178.96,Month-to-month,No,DE,Yes
+N800081,12,91.52,1098.24,Month-to-month,Yes,DE,Yes
+N800082,2,98.63,197.26,Weekly,Yes,DE,Yes
+N800083,9,96.87,871.83,Month-to-month,Yes,DE,Yes
+N800084,6,74.44,446.64,Month-to-month,No,DE,Yes
+N800085,12,88.25,1059.0,Month-to-month,Yes,DE,Yes
+N800086,12,87.27,1047.24,One year,Yes,DE,Yes
+N800087,2,90.58,181.16,Month-to-month,No,DE,Yes
+N800088,1,81.13,81.13,Month-to-month,Yes,DE,Yes
+N800089,5,104.55,522.75,Month-to-month,No,DE,Yes
+N800090,6,109.57,657.42,Month-to-month,No,DE,Yes
+N800091,7,112.83,789.81,Month-to-month,No,DE,Yes
+N800092,3,118.58,355.74,Weekly,No,DE,Yes
+N800093,9,112.4,1011.6,Weekly,No,DE,Yes
+N800094,7,83.1,581.7,Weekly,Yes,DE,No
+N800095,4,80.78,323.12,Month-to-month,No,DE,No
+N800096,2,84.04,168.08,Month-to-month,No,DE,No
+N800097,6,98.38,590.28,Month-to-month,Yes,DE,No
+N800098,11,88.05,968.55,One year,No,DE,Yes
+N800099,4,104.87,419.48,Weekly,No,DE,No
+N800100,4,114.76,459.04,Weekly,Yes,DE,Yes
+N800101,6,83.55,501.3,Month-to-month,Yes,DE,Yes
+N800102,9,104.7,942.3,Month-to-month,Yes,DE,No
+N800103,7,84.11,588.77,One year,No,DE,Yes
+N800104,8,71.0,568.0,Month-to-month,No,DE,Yes
+N800105,7,70.97,496.79,Month-to-month,No,DE,Yes
+N800106,6,85.21,511.26,One year,Yes,DE,Yes
+N800107,9,61.51,553.59,Month-to-month,No,DE,Yes
+N800108,11,97.49,1072.39,Month-to-month,Yes,DE,No
+N800109,3,112.66,337.98,Month-to-month,Yes,DE,Yes
+N800110,9,72.52,652.68,Month-to-month,No,DE,No
+N800111,8,84.99,679.92,Month-to-month,No,DE,Yes
+N800112,3,113.15,339.45,Month-to-month,Yes,DE,Yes
+N800113,2,95.21,190.42,Weekly,Yes,DE,Yes
+N800114,9,92.93,836.37,Month-to-month,No,DE,Yes
+N800115,8,86.08,688.64,Month-to-month,Yes,DE,Yes
+N800116,7,105.28,736.96,Month-to-month,No,DE,Yes
+N800117,6,94.94,569.64,Month-to-month,No,DE,No
+N800118,5,73.74,368.7,Month-to-month,Yes,DE,Yes
+N800119,2,53.52,107.04,Month-to-month,No,DE,Yes
+N800120,5,49.77,248.85,Month-to-month,Yes,DE,Yes
+N800121,4,99.87,399.48,Month-to-month,Yes,DE,No
+N800122,11,86.01,946.11,Weekly,Yes,DE,Yes
+N800123,1,111.72,111.72,Month-to-month,No,DE,No
+N800124,12,97.65,1171.8,Month-to-month,Yes,DE,No
+N800125,5,70.92,354.6,Month-to-month,Yes,DE,Yes
+N800126,4,94.36,377.44,Month-to-month,No,DE,Yes
+N800127,5,107.88,539.4,Month-to-month,No,DE,Yes
+N800128,6,76.47,458.82,Month-to-month,No,DE,Yes
+N800129,6,82.37,494.22,Month-to-month,No,DE,No
+N800130,9,116.11,1044.99,Month-to-month,Yes,DE,No
+N800131,1,63.8,63.8,Month-to-month,Yes,DE,Yes
+N800132,11,73.65,810.15,One year,Yes,DE,Yes
+N800133,9,105.75,951.75,Month-to-month,No,DE,No
+N800134,3,92.98,278.94,Month-to-month,No,DE,Yes
+N800135,4,72.86,291.44,Month-to-month,Yes,DE,No
+N800136,11,68.17,749.87,Month-to-month,No,DE,Yes
+N800137,4,96.95,387.8,Month-to-month,Yes,DE,No
+N800138,4,108.21,432.84,One year,Yes,DE,No
+N800139,11,102.4,1126.4,Month-to-month,No,DE,Yes
+N800140,5,96.17,480.85,Month-to-month,Yes,DE,No
+N800141,8,112.43,899.44,One year,No,DE,Yes
+N800142,9,94.67,852.03,Month-to-month,Yes,DE,No
+N800143,8,77.51,620.08,Month-to-month,Yes,DE,No
+N800144,7,120.48,843.36,Month-to-month,Yes,DE,No
+N800145,7,71.49,500.43,Month-to-month,Yes,DE,No
+N800146,8,87.98,703.84,Month-to-month,No,DE,Yes
+N800147,3,88.9,266.7,Weekly,No,DE,Yes
+N800148,11,111.47,1226.17,Month-to-month,No,DE,Yes
+N800149,2,78.54,157.08,Month-to-month,Yes,DE,No
+N800150,11,85.85,944.35,Month-to-month,Yes,DE,Yes
+N800151,3,63.29,189.87,Month-to-month,No,DE,No
+N800152,7,95.06,665.42,Month-to-month,No,DE,Yes
+N800153,5,96.68,483.4,Month-to-month,Yes,DE,No
+N800154,6,99.76,598.56,Weekly,Yes,DE,Yes
+N800155,3,76.1,228.3,Weekly,No,DE,No
+N800156,5,93.55,467.75,Weekly,Yes,DE,Yes
+N800157,6,76.74,460.44,Month-to-month,Yes,DE,Yes
+N800158,10,82.81,828.1,Month-to-month,Yes,DE,Yes
+N800159,12,88.82,1065.84,Month-to-month,No,DE,No
+N800160,10,109.39,1093.9,Month-to-month,Yes,DE,No
+N800161,9,83.4,750.6,Month-to-month,Yes,DE,Yes
+N800162,12,92.61,1111.32,Month-to-month,Yes,DE,Yes
+N800163,4,77.29,309.16,Weekly,No,DE,No
+N800164,12,81.4,976.8,Month-to-month,No,DE,Yes
+N800165,4,79.42,317.68,One year,Yes,DE,No
+N800166,1,87.55,87.55,Month-to-month,No,DE,No
+N800167,10,101.43,1014.3,Weekly,No,DE,Yes
+N800168,3,73.33,219.99,Weekly,Yes,DE,Yes
+N800169,12,100.69,1208.28,Month-to-month,No,DE,Yes
+N800170,10,75.62,756.2,Weekly,Yes,DE,Yes
+N800171,8,94.91,759.28,Month-to-month,Yes,DE,Yes
+N800172,7,81.59,571.13,Month-to-month,No,DE,Yes
+N800173,4,85.32,341.28,Month-to-month,Yes,DE,No
+N800174,10,83.97,839.7,Month-to-month,Yes,DE,Yes
+N800175,6,106.31,637.86,Month-to-month,No,DE,No
+N800176,11,93.59,1029.49,One year,No,DE,No
+N800177,2,105.84,211.68,Month-to-month,No,DE,Yes
+N800178,7,84.25,589.75,One year,No,DE,Yes
+N800179,6,86.13,516.78,Month-to-month,No,DE,Yes
+N800180,2,113.89,227.78,Month-to-month,No,DE,Yes
+N800181,11,64.94,714.34,Month-to-month,No,DE,Yes
+N800182,1,76.48,76.48,Month-to-month,No,DE,Yes
+N800183,3,86.98,260.94,Month-to-month,No,DE,Yes
+N800184,3,116.97,350.91,Month-to-month,Yes,DE,Yes
+N800185,6,80.5,483.0,Month-to-month,Yes,DE,No
+N800186,2,101.55,203.1,Weekly,No,DE,No
+N800187,8,113.37,906.96,Weekly,No,DE,Yes
+N800188,1,86.09,86.09,Weekly,No,DE,Yes
+N800189,12,87.02,1044.24,Month-to-month,Yes,DE,Yes
+N800190,9,114.69,1032.21,Month-to-month,No,DE,Yes
+N800191,8,81.32,650.56,Month-to-month,No,DE,No
+N800192,11,73.82,812.02,Month-to-month,Yes,DE,Yes
+N800193,6,102.04,612.24,Month-to-month,No,DE,Yes
+N800194,10,81.87,818.7,Month-to-month,Yes,DE,Yes
+N800195,8,109.08,872.64,Month-to-month,Yes,DE,No
+N800196,6,97.7,586.2,Month-to-month,Yes,DE,Yes
+N800197,4,63.3,253.2,Month-to-month,Yes,DE,No
+N800198,5,93.8,469.0,Month-to-month,Yes,DE,No
+N800199,2,89.79,179.58,Month-to-month,Yes,DE,No

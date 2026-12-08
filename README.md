@@ -4,10 +4,11 @@ Upload a dataset, describe a business problem, get a validated, deployable,
 monitored ML model. Built as a multi-agent system (LangGraph) on top of
 deterministic, tested Python pipelines.
 
-**Status: Phase 4 (explanations and human review) complete.** Upload a
+**Status: Phase 5 (predictions and drift monitoring) complete.** Upload a
 CSV/Excel file, get an automatic data profile, let a LangGraph pipeline clean
 and validate it, cross-validate several models against a baseline, see which
-columns drive the best model (SHAP), and approve or reject it.
+columns drive the best model (SHAP), approve it, then use it on new data with
+an automatic drift check.
 
 ## Design rule
 
@@ -110,6 +111,32 @@ model that does not beat the baseline requires a written note, so that choice is
 deliberate and on record. The UI shows the explanation chart next to the
 Approve / Reject buttons, so the reviewer sees *why* before deciding.
 
+## Predictions and drift monitoring (Phase 5)
+
+`POST /training/{id}/predict` (file upload) scores new rows. Only an
+**approved** model can be used; otherwise the API answers 409.
+
+- New data is cleaned like the training data: numbers stored as text, blanks,
+  date columns, and label spellings mapped to the training data's spelling
+  (`"basic "` -> `"Basic"`). Values never seen in training are reported.
+- If the file also has the target column, the response includes **live
+  metrics** on those rows (accuracy / F1, or MAE / RMSE / R2).
+- Every prediction request includes a **drift report**. `POST /training/{id}/drift`
+  runs the drift check alone (no approval needed).
+
+Drift (`monitoring/drift.py`) compares each feature with the training data
+using the **Population Stability Index** (numeric columns bucketed by training
+deciles, categories by value, unseen categories in their own bucket), plus a
+Kolmogorov-Smirnov p-value for numeric columns. PSI < 0.1 is stable, 0.1 to
+0.25 moderate, > 0.25 significant. Missing values are judged separately, by how
+much the missing rate changes (10 / 20 percentage points), because PSI
+over-reacts to buckets that are empty on one side.
+
+Try it: `python scripts/make_new_batches.py` writes two files to
+`datasets/sample/`: `new_customers.csv` (same kind of customers, expect
+"stable") and `new_customers_drifted.csv` (newer, short-tenure customers with a
+contract type the model has never seen, expect "significant").
+
 ## Tests
 
 ```bash
@@ -120,7 +147,8 @@ pytest
 `test_pipeline.py` the agents and workflow (including retry and failure paths,
 and a LangGraph-vs-Python parity check), `test_training.py` model comparison,
 `test_explain.py` SHAP and permutation explanations (checking they find the one
-column that really drives the target), `test_api.py` the HTTP endpoints. The
+column that really drives the target), `test_serving.py` cleaning and scoring
+new data, `test_drift.py` drift detection, `test_api.py` the HTTP endpoints. The
 API and LangGraph tests skip themselves if those packages are not installed.
 
 ## Sample data
@@ -150,7 +178,7 @@ API and LangGraph tests skip themselves if those packages are not installed.
 - [x] Phase 3: cross-validated model comparison, baseline check, MLflow logging
 - [x] Phase 4: SHAP / permutation explanations, human approval
 - [ ] Phase 4b: RAG over past runs, agent memory
-- [ ] Phase 5: deployment packages, Evidently drift monitoring
+- [x] Phase 5: prediction endpoint for approved models, PSI / KS drift monitoring
 - [ ] Phase 6: benchmark, auth, public deployment, demo video
 
 ## Project layout
@@ -162,7 +190,7 @@ ml_engine/    Deterministic data/ML code (profiling, preprocessing, validation)
 agents/       Analyst and Quality agents
 workflows/    LangGraph data-preparation pipeline
 rag/          Retrieval (Phase 4)
-monitoring/   Drift detection (Phase 5)
+monitoring/   Drift detection (PSI, KS test)
 database/     SQLAlchemy models and connection
 tests/        pytest suite
 scripts/      Helper scripts
